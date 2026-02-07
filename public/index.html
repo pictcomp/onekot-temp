@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OneKot Voice Coach</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+    <div class="app-container">
+        <!-- Header -->
+        <header class="header">
+            <div class="logo">
+                <span class="logo-icon">🏃</span>
+                <h1>OneKot Voice Coach</h1>
+            </div>
+            <div class="status-badge" id="statusBadge">
+                <span class="status-dot"></span>
+                <span class="status-text">Ready</span>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Run Data Panel -->
+            <section class="panel run-data-panel">
+                <div class="panel-header">
+                    <h2>📊 Run Data (Simulation)</h2>
+                    <button class="btn btn-secondary" id="loadSampleBtn">Load Sample</button>
+                </div>
+                <div class="panel-content">
+                    <textarea id="runDataInput" placeholder='Paste your run data JSON here...
+{
+  "distance": 5000,
+  "duration": 1800,
+  "averageSpeed": 10.0,
+  "route": [
+    {"latitude": 19.076, "longitude": 72.877, "altitude": 10, "timestamp": 1706304000000},
+    ...
+  ]
+}'></textarea>
+                    <div class="run-metrics" id="runMetrics">
+                        <div class="metric">
+                            <span class="metric-label">Distance</span>
+                            <span class="metric-value" id="metricDistance">--</span>
+                        </div>
+                        <div class="metric">
+                            <span class="metric-label">Duration</span>
+                            <span class="metric-value" id="metricDuration">--</span>
+                        </div>
+                        <div class="metric">
+                            <span class="metric-label">Pace</span>
+                            <span class="metric-value" id="metricPace">--</span>
+                        </div>
+                        <div class="metric">
+                            <span class="metric-label">Elevation</span>
+                            <span class="metric-value" id="metricElevation">--</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Voice Input Panel -->
+            <section class="panel voice-panel">
+                <div class="panel-header">
+                    <h2>🎤 Voice Input</h2>
+                </div>
+                <div class="panel-content">
+                    <!-- Recording Button -->
+                    <div class="record-container">
+                        <button class="record-btn" id="recordBtn">
+                            <div class="record-btn-inner">
+                                <svg class="mic-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2">
+                                    <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
+                                    <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                                    <line x1="12" y1="19" x2="12" y2="23" />
+                                    <line x1="8" y1="23" x2="16" y2="23" />
+                                </svg>
+                            </div>
+                        </button>
+                        <p class="record-hint" id="recordHint">Click to record your question</p>
+                    </div>
+
+                    <!-- Text Input (Alternative) -->
+                    <div class="text-input-container">
+                        <span class="divider-text">or type your question</span>
+                        <div class="text-input-row">
+                            <input type="text" id="textInput" placeholder="How's my pace going?">
+                            <button class="btn btn-primary" id="sendTextBtn">Send</button>
+                        </div>
+                    </div>
+
+                    <!-- Quick Questions -->
+                    <div class="quick-questions">
+                        <button class="quick-btn" data-question="How is my pace?">Pace?</button>
+                        <button class="quick-btn" data-question="What's my elevation gain so far?">Elevation?</button>
+                        <button class="quick-btn" data-question="Give me a quick run summary">Summary</button>
+                        <button class="quick-btn" data-question="Am I doing well?">Motivation</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Response Panel -->
+            <section class="panel response-panel">
+                <div class="panel-header">
+                    <h2>🤖 Coach Response</h2>
+                    <button class="btn btn-icon" id="replayBtn" title="Replay audio" disabled>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polygon points="5 3 19 12 5 21 5 3" />
+                        </svg>
+                    </button>
+                </div>
+                <div class="panel-content">
+                    <div class="response-area" id="responseArea">
+                        <p class="placeholder-text">Ask me anything about your run!</p>
+                    </div>
+                    <div class="response-meta" id="responseMeta" style="display: none;">
+                        <span class="meta-item">
+                            <span class="meta-label">Transcription:</span>
+                            <span id="transcriptionText"></span>
+                        </span>
+                        <span class="meta-item">
+                            <span class="meta-label">Processing:</span>
+                            <span id="processingTime"></span>
+                        </span>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Audio Player (hidden) -->
+        <audio id="audioPlayer"></audio>
+    </div>
+
+    <script>
+        // ============================================
+        // Configuration
+        // ============================================
+        const API_BASE = '';
+
+        // ============================================
+        // DOM Elements
+        // ============================================
+        const runDataInput = document.getElementById('runDataInput');
+        const loadSampleBtn = document.getElementById('loadSampleBtn');
+        const recordBtn = document.getElementById('recordBtn');
+        const recordHint = document.getElementById('recordHint');
+        const textInput = document.getElementById('textInput');
+        const sendTextBtn = document.getElementById('sendTextBtn');
+        const responseArea = document.getElementById('responseArea');
+        const responseMeta = document.getElementById('responseMeta');
+        const transcriptionText = document.getElementById('transcriptionText');
+        const processingTime = document.getElementById('processingTime');
+        const replayBtn = document.getElementById('replayBtn');
+        const audioPlayer = document.getElementById('audioPlayer');
+        const statusBadge = document.getElementById('statusBadge');
+        const quickBtns = document.querySelectorAll('.quick-btn');
+
+        // Metric elements
+        const metricDistance = document.getElementById('metricDistance');
+        const metricDuration = document.getElementById('metricDuration');
+        const metricPace = document.getElementById('metricPace');
+        const metricElevation = document.getElementById('metricElevation');
+
+        // ============================================
+        // State
+        // ============================================
+        let mediaRecorder = null;
+        let audioChunks = [];
+        let isRecording = false;
+        let currentAudioData = null;
+
+        // ============================================
+        // Sample Data
+        // ============================================
+        const sampleRunData = {
+            id: "1706304000000",
+            startTime: Date.now() - 1800000,
+            endTime: Date.now(),
+            distance: 5420.5,
+            duration: 1800,
+            averageSpeed: 10.84,
+            route: [
+                { latitude: 19.0760, longitude: 72.8777, altitude: 10, timestamp: Date.now() - 1800000, accuracy: 5 },
+                { latitude: 19.0765, longitude: 72.8780, altitude: 12, timestamp: Date.now() - 1500000, accuracy: 4 },
+                { latitude: 19.0770, longitude: 72.8785, altitude: 18, timestamp: Date.now() - 1200000, accuracy: 5 },
+                { latitude: 19.0775, longitude: 72.8790, altitude: 25, timestamp: Date.now() - 900000, accuracy: 4 },
+                { latitude: 19.0780, longitude: 72.8795, altitude: 22, timestamp: Date.now() - 600000, accuracy: 5 },
+                { latitude: 19.0785, longitude: 72.8800, altitude: 15, timestamp: Date.now() - 300000, accuracy: 4 },
+                { latitude: 19.0790, longitude: 72.8805, altitude: 12, timestamp: Date.now(), accuracy: 5 }
+            ]
+        };
+
+        // ============================================
+        // Utility Functions
+        // ============================================
+        function setStatus(status, text) {
+            const statusDot = statusBadge.querySelector('.status-dot');
+            const statusText = statusBadge.querySelector('.status-text');
+
+            statusBadge.className = `status-badge status-${status}`;
+            statusText.textContent = text;
+        }
+
+        function getRunData() {
+            try {
+                return JSON.parse(runDataInput.value || '{}');
+            } catch (e) {
+                console.error('Invalid JSON:', e);
+                return {};
+            }
+        }
+
+        function updateMetrics(metrics) {
+            if (!metrics) return;
+
+            metricDistance.textContent = metrics.distanceKm ? `${metrics.distanceKm} km` : '--';
+            metricDuration.textContent = metrics.durationFormatted || '--';
+            metricPace.textContent = metrics.currentPace ? `${metrics.currentPace}/km` : '--';
+            metricElevation.textContent = metrics.elevationGain ? `+${metrics.elevationGain}m` : '--';
+        }
+
+        function showResponse(text, transcription = null, time = null) {
+            responseArea.innerHTML = `<p class="response-text">${text}</p>`;
+
+            if (transcription || time) {
+                responseMeta.style.display = 'flex';
+                if (transcription) transcriptionText.textContent = `"${transcription}"`;
+                if (time) processingTime.textContent = `${time}ms`;
+            }
+        }
+
+        function showError(message) {
+            responseArea.innerHTML = `<p class="error-text">⚠️ ${message}</p>`;
+        }
+
+        async function playAudio(base64Audio) {
+            if (!base64Audio) return;
+
+            currentAudioData = base64Audio;
+            replayBtn.disabled = false;
+
+            const audioBlob = new Blob(
+                [Uint8Array.from(atob(base64Audio), c => c.charCodeAt(0))],
+                { type: 'audio/wav' }
+            );
+
+            audioPlayer.src = URL.createObjectURL(audioBlob);
+            await audioPlayer.play();
+        }
+
+        // ============================================
+        // Recording Functions
+        // ============================================
+        async function startRecording() {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+
+                mediaRecorder = new MediaRecorder(stream, {
+                    mimeType: 'audio/webm;codecs=opus'
+                });
+
+                audioChunks = [];
+
+                mediaRecorder.ondataavailable = (e) => {
+                    audioChunks.push(e.data);
+                };
+
+                mediaRecorder.onstop = async () => {
+                    const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
+                    stream.getTracks().forEach(track => track.stop());
+                    await processVoiceInput(audioBlob);
+                };
+
+                mediaRecorder.start();
+                isRecording = true;
+
+                recordBtn.classList.add('recording');
+                recordHint.textContent = 'Recording... Click to stop';
+                setStatus('recording', 'Recording');
+
+            } catch (error) {
+                console.error('Recording error:', error);
+                showError('Microphone access denied. Please allow microphone access.');
+            }
+        }
+
+        function stopRecording() {
+            if (mediaRecorder && mediaRecorder.state === 'recording') {
+                mediaRecorder.stop();
+                isRecording = false;
+
+                recordBtn.classList.remove('recording');
+                recordHint.textContent = 'Click to record your question';
+                setStatus('processing', 'Processing...');
+            }
+        }
+
+        async function processVoiceInput(audioBlob) {
+            setStatus('processing', 'Processing...');
+            responseArea.innerHTML = '<p class="loading-text">🎧 Transcribing and thinking...</p>';
+
+            try {
+                const formData = new FormData();
+                formData.append('audio', audioBlob, 'recording.webm');
+                formData.append('runData', JSON.stringify(getRunData()));
+
+                const response = await fetch(`${API_BASE}/api/voice`, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.error || 'Voice processing failed');
+                }
+
+                showResponse(data.response, data.transcription, data.processingTimeMs);
+
+                if (data.audio) {
+                    await playAudio(data.audio);
+                }
+
+                setStatus('success', 'Ready');
+
+            } catch (error) {
+                console.error('Voice processing error:', error);
+                showError(error.message);
+                setStatus('error', 'Error');
+            }
+        }
+
+        // ============================================
+        // Text Input Functions
+        // ============================================
+        async function processTextInput(text) {
+            if (!text.trim()) return;
+
+            setStatus('processing', 'Processing...');
+            responseArea.innerHTML = '<p class="loading-text">🤔 Thinking...</p>';
+
+            try {
+                const response = await fetch(`${API_BASE}/api/process-text`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        text: text,
+                        runData: getRunData()
+                    })
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.error || 'Text processing failed');
+                }
+
+                showResponse(data.response, text, data.processingTimeMs);
+
+                if (data.runMetrics) {
+                    updateMetrics(data.runMetrics);
+                }
+
+                if (data.audio) {
+                    await playAudio(data.audio);
+                }
+
+                setStatus('success', 'Ready');
+
+            } catch (error) {
+                console.error('Text processing error:', error);
+                showError(error.message);
+                setStatus('error', 'Error');
+            }
+        }
+
+        // ============================================
+        // Event Listeners
+        // ============================================
+
+        // Load sample data
+        loadSampleBtn.addEventListener('click', () => {
+            runDataInput.value = JSON.stringify(sampleRunData, null, 2);
+            // Trigger analysis
+            processTextInput('Give me a quick overview of my run stats');
+        });
+
+        // Recording toggle
+        recordBtn.addEventListener('click', () => {
+            if (isRecording) {
+                stopRecording();
+            } else {
+                startRecording();
+            }
+        });
+
+        // Text input
+        sendTextBtn.addEventListener('click', () => {
+            processTextInput(textInput.value);
+            textInput.value = '';
+        });
+
+        textInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                processTextInput(textInput.value);
+                textInput.value = '';
+            }
+        });
+
+        // Quick questions
+        quickBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                const question = btn.dataset.question;
+                processTextInput(question);
+            });
+        });
+
+        // Replay audio
+        replayBtn.addEventListener('click', () => {
+            if (currentAudioData) {
+                playAudio(currentAudioData);
+            }
+        });
+
+        // Run data change - analyze on paste
+        runDataInput.addEventListener('change', async () => {
+            try {
+                const runData = getRunData();
+                if (Object.keys(runData).length > 0) {
+                    const response = await fetch(`${API_BASE}/api/analyze-run`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ runData })
+                    });
+
+                    const data = await response.json();
+                    if (data.metrics) {
+                        updateMetrics(data.metrics);
+                    }
+                }
+            } catch (e) {
+                console.error('Analysis error:', e);
+            }
+        });
+
+        // ============================================
+        // Initialization
+        // ============================================
+        async function init() {
+            // Check health
+            try {
+                const response = await fetch(`${API_BASE}/health`);
+                const health = await response.json();
+
+                if (health.status === 'ok') {
+                    setStatus('ready', 'Ready');
+
+                    // Check for missing config
+                    const missing = [];
+                    if (!health.config.googleStt) missing.push('Google STT');
+                    if (!health.config.googleLlm) missing.push('Gemini API');
+                    if (!health.config.cartesiaTts) missing.push('Cartesia TTS');
+
+                    if (missing.length > 0) {
+                        showError(`Missing API keys: ${missing.join(', ')}. Check your .env file.`);
+                    }
+                }
+            } catch (e) {
+                setStatus('error', 'Server offline');
+                showError('Cannot connect to server. Make sure it\'s running on port 3001.');
+            }
+        }
+
+        init();
+    </script>
+</body>
+
+</html>
